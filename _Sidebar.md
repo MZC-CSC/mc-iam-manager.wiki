@@ -1,3 +1,4 @@
+## Table of contents
 * Design
 * Features & Usage
 * Install & Start Guide
