@@ -6,7 +6,9 @@ You can add to systemd or start with custom [[start.sh](http://start.sh/)](http:
 ./mc-iam-manager
 ```
 
-# **Cloud Providers[[#](https://gobuffalo.io/documentation/deploy/cloud-providers/#cloud-providers)](https://gobuffalo.io/documentation/deploy/cloud-providers/#cloud-providers)**
+# **Cloud Providers
+
+[[#](https://gobuffalo.io/documentation/deploy/cloud-providers/#cloud-providers)](https://gobuffalo.io/documentation/deploy/cloud-providers/#cloud-providers)**
 
 Even if you can deploy a Buffalo app by hand, some (cloud) hosting solutions already have a plugin for Buffalo! These plugins are supported by the community, and allow you to quickly deploy your app using a single command.
 
