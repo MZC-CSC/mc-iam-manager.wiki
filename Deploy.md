@@ -1,6 +1,6 @@
 ## Deploy
 
-You can add to systemd or start with custom [[start.sh](http://start.sh/)](http://start.sh/) for now.
+You can add to systemd or start with custom start.sh for now.
 
 ```
 ./bin/mc-iam-manager
