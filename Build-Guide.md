@@ -2,7 +2,7 @@
 
 [[Offcial Link](https://gobuffalo.io/documentation/deploy/packing/#the-build-command)](https://gobuffalo.io/documentation/deploy/packing/#the-build-command)
 
-Buffalo features a command, `build`, that will build a **full binary** of your application including, but not limited to; assets, migrations, templates, etc. If you buy into the “Buffalo Way”, things just work. It’s a wonderful experience. :)
+Buffalo features a command, `build`, that will build a **full binary** of your application including, but not limited to; assets, migrations, templates, etc.
 
 ```
 $ buffalo build
