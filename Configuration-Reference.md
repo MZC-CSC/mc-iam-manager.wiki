@@ -33,6 +33,7 @@ Found by searching `os.Getenv` under [`src/`](https://github.com/m-cmp/mc-iam-ma
 |---|---|---|---|---|
 | `MC_IAM_MANAGER_PORT` | `5000` | Optional | HTTP listen port. Also used by compose for the published port and the health check. | [`src/main.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/main.go) |
 | `MC_IAM_MANAGER_DEBUG` | `false` | Optional | Echo debug mode. When `true`, error responses include internal error strings from the DB and Keycloak. Local development only. | [`src/config/debug.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/config/debug.go) |
+| `MC_IAM_MANAGER_SWAGGER_ENABLED` | `true` | Optional | Serve Swagger UI at `/swagger/index.html` without a login. `false` removes the route. | [`src/main.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/main.go) |
 
 ### Database
 
@@ -61,6 +62,7 @@ Found by searching `os.Getenv` under [`src/`](https://github.com/m-cmp/mc-iam-ma
 | `MC_IAM_MANAGER_KEYCLOAK_ADMIN` | none | Feature (setup, admin operations) | Keycloak `master` realm admin user. Also passed to Keycloak as `KEYCLOAK_ADMIN`. | same |
 | `MC_IAM_MANAGER_KEYCLOAK_ADMIN_PASSWORD` | none | Feature | Password of the above (Keycloak `KEYCLOAK_ADMIN_PASSWORD`) | same |
 | `MC_IAM_MANAGER_ACCESS_TOKEN_LIFESPAN` | `1800` | Optional | Access token lifetime in seconds. It is applied only when the realm is **created**, so changing it later does not alter an existing realm (change it in the Keycloak admin console instead). Values below 300, or values that are not integers, fall back to 1800. Keep it longer than mc-web-console's 5-minute proactive refresh. | [`src/config/keycloak.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/config/keycloak.go) |
+| `MC_IAM_MANAGER_SSO_SESSION_IDLE_TIMEOUT` | `3600` (twice the access token lifetime when that is longer) | Optional | Keycloak SSO Session Idle in seconds: how long a user can be inactive before the refresh token expires. Keep it longer than `MC_IAM_MANAGER_ACCESS_TOKEN_LIFESPAN`, otherwise both tokens expire together and an expired access token cannot be refreshed. It cannot extend a session past SSO Session Max (Keycloak default 36000). Values below 300, or values that are not integers, fall back to the default. Applied only during initial setup; see [Session lifetimes](Authentication-and-Authorization#session-lifetimes) for existing installations. | [`src/config/keycloak.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/config/keycloak.go) |
 | `KEYCLOAK_OIDC_CLIENT_ID`, `KEYCLOAK_OIDC_CLIENT_NAME`, `KEYCLOAK_CLIENT_NAME` | none | Feature (legacy) | Unprefixed legacy names read only by `GetImpersonationTokenByAdminToken`. Not in any sample file. | [`src/service/keycloak_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/keycloak_service.go) |
 
 ### Platform admin and seed data
@@ -85,10 +87,11 @@ Found by searching `os.Getenv` under [`src/`](https://github.com/m-cmp/mc-iam-ma
 
 | Variable | Default | Required | Purpose | Read in |
 |---|---|---|---|---|
-| `AWS_REGION` | `ap-northeast-2` (where a default applies) | Optional | Region for AWS STS and credential checks | [`src/service/aws_credential_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/aws_credential_service.go), [`src/service/csp_validation_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/csp_validation_service.go) |
-| `AWS_STS_ENDPOINT` | `https://sts.amazonaws.com` | Optional | STS endpoint of the `/api/csp/iam` client | [`src/csp/aws/iam.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/csp/aws/iam.go) |
+| `AWS_STS_ENDPOINT` | `https://sts.amazonaws.com` | Optional | Read only by the `src/csp/aws` package, which the server does not use. AWS calls go to `https://sts.{region}.amazonaws.com` | [`src/csp/aws/iam.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/csp/aws/iam.go) |
 | `SAML_CLIENT_ID_AWS` | none | Optional | Example value in the "saml_client_id missing" error, a warning-only Keycloak client check at SAML role creation, and a fallback in the validate API. Issuance uses the CSP role `extendedConfig.saml_client_id` (`urn:amazon:webservices`) | [`src/service/csp_role_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/csp_role_service.go), [`src/service/csp_credential_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/csp_credential_service.go), [`src/service/csp_validation_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/csp_validation_service.go) |
 | `SAML_CLIENT_ID_ALIBABA` | none | Optional | Same as above for Alibaba Cloud | [`src/service/csp_role_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/csp_role_service.go), [`src/service/csp_credential_service.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/service/csp_credential_service.go) |
+
+The server does not read `AWS_REGION`. The region for temporary credentials and AWS checks comes from the request, the CSP account `account_info.region`, or the CSP default region (Seoul: AWS `ap-northeast-2`); see [CSP Integration, Region](CSP-Integration#region). With mc-admin-cli, `MC_IAM_MANAGER_AWS_DEFAULT_REGION` (default `ap-northeast-2`) in its `.env` sets the region of the AWS default account only when the account is created at initial setup.
 
 ### Health check overrides
 
@@ -141,6 +144,6 @@ Nothing in `src/`, the compose files or the scripts reads these. They are kept f
 | `MC_IAM_MANAGER_PUBLIC_KEYCLOAK_HOST`, `MC_IAM_MANAGER_KEYCLOAK_CLIENT_PATH` | Not read anywhere |
 | `MC_IAM_MANAGER_KEYCLOAK_EXTERNAL_DOMAIN`, `MC_IAM_MANAGER_CSP_ROLE_PREFIX` | Used only to build `MC_IAM_MANAGER_KEYCLOAK_EXTERNAL_URL` and the AWS ARNs inside `.env.setup` |
 | `MC_IAM_MANAGER_AWS_ACCOUNT_ID`, `MC_IAM_MANAGER_AWS_IDENTITY_ROLE_ARN`, `MC_IAM_MANAGER_AWS_IDENTITY_PROVIDER_ARN` | Not read by the server. The provider ARN, audience and management role come from the IdP config; the mc-admin-cli bootstrap uses these values to create it. |
-| `TEMPORARY_SECURITY_CREDENTIALS_ENDPOINT_AWS` | Not read. The code uses `AWS_STS_ENDPOINT`. |
+| `TEMPORARY_SECURITY_CREDENTIALS_ENDPOINT_AWS` | Not read. No endpoint setting changes the address that is called; see [CSP Integration, Endpoints](CSP-Integration#endpoints). |
 | `MCINFRAMANAGER`, `MCINFRAMANAGER_APIUSERNAME`, `MCINFRAMANAGER_APIPASSWORD` | Not read. mc-infra-manager is reached through the service registry. |
 | `MC_INFRA_MANAGER_POSTGRES_PORT` | Not read (compose uses `MC_INFRA_MANAGER_POSTGRES_HOST_PORT`) |

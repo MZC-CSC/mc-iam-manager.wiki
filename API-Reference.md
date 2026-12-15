@@ -14,9 +14,8 @@ mc-iam-manager exposes a REST API built with [Echo](https://echo.labstack.com/).
 | UI | `http://<host>:<MC_IAM_MANAGER_PORT>/swagger/index.html` |
 | Spec served to the UI | `/swagger/doc.json`, compiled into the binary from [`src/docs/docs.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/docs/docs.go) |
 
-> [!WARNING]
-> **Swagger UI needs a token.** The global auth middleware in `src/main.go` skips only `/readyz`, `/initial-admin` and six `/api/auth/*` paths. `/swagger/*` is not on that list, so a plain browser request to `/swagger/index.html` gets `401 {"message":"Authorization header is required"}`.
-> Workarounds: send the header through a header-injecting browser extension or a proxy, or open the spec file in a local Swagger viewer (for example `npx @redocly/cli preview-docs src/docs/swagger.yaml` or [editor.swagger.io](https://editor.swagger.io)).
+> [!NOTE]
+> Swagger UI opens without a login. Set `MC_IAM_MANAGER_SWAGGER_ENABLED=false` to remove the route. Calling an API with "Try it out" still needs a Bearer token (the **Authorize** button).
 
 > [!NOTE]
 > The online docs linked from the README (`https://m-cmp.github.io/mc-iam-manager/swagger/`) serve an old spec (title `mc-iam-manager`, version `1.0.0`, 46 paths). They are not generated from `main`. Use the files in `src/docs/` instead.
@@ -56,15 +55,7 @@ The general annotations on `main()` in [`src/main.go`](https://github.com/m-cmp/
 // @BasePath /api/v1
 ```
 
-The routes themselves are mounted under `basePath := "/api"`, and every `@Router` annotation already carries the full path (for example `@Router /api/auth/login [post]`). So the generated spec has `"basePath": "/api/v1"`, `"host": "localhost"` and paths such as `/api/auth/login`.
-
-What this breaks:
-
-- **"Try it out" in Swagger UI** sends requests to `http://localhost/api/v1/api/auth/login`. The path is doubled and wrong (no `/api/v1` route exists), and the host is fixed to `localhost` on port 80. Every call returns 404 or a connection error. Use curl or another client instead.
-- **Generated clients** (for example openapi-generator) build the same wrong URLs unless you override `basePath` and host.
-- **The MCMP API registry is not affected.** `tool/swagger-to-actions` writes `resourcePath` straight from the path keys (for example `/api/mcmp-apis`), and those match the real routes.
-
-Fix (not yet applied): change the annotation to `@BasePath /` and set `@host` correctly, or remove it, then regenerate.
+The routes are mounted under `basePath := "/api"`, and every `@Router` annotation carries the full path (for example `@Router /api/auth/login [post]`). The generated spec has `"basePath": "/"` and no `host`, so "Try it out" calls the server that serves the UI.
 
 ## Route Groups
 
@@ -123,6 +114,26 @@ The API has no single response envelope. Expect these shapes:
 | Success | Resource JSON or list (no wrapper) | |
 
 When `MC_IAM_MANAGER_DEBUG=true` ([`src/config/debug.go`](https://github.com/m-cmp/mc-iam-manager/blob/main/src/config/debug.go)), Echo debug mode is on and error responses can include internal error strings. Keep it off outside local development.
+
+## Keycloak Session Settings
+
+`GET` and `PUT /api/setup/keycloak-session` (PlatformAdmin) read the token and session lifetimes of the IAM realm and change its SSO Session Idle. Use them on an installed system; a setup re-run and an image upgrade do not change this value.
+
+```bash
+curl -s "$IAM/api/setup/keycloak-session" -H "Authorization: Bearer $ACCESS_TOKEN"
+# {"accessTokenLifespan":1800,"ssoSessionIdleTimeout":1800,"ssoSessionMaxLifespan":36000,
+#  "clientSessionIdleTimeout":0,"clientSessionMaxLifespan":0,"warnings":["..."]}
+
+curl -s -X PUT "$IAM/api/setup/keycloak-session" -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" -d '{"ssoSessionIdleTimeout":3600}'
+# the same fields, plus "previousSsoSessionIdleTimeout":1800,"changed":true
+```
+
+- Only `ssoSessionIdleTimeout` (seconds) can be changed. Any other field returns 400.
+- The value must be longer than `accessTokenLifespan` and not longer than `ssoSessionMaxLifespan`; otherwise 400. If the access token and refresh token expire together, an expired access token cannot be refreshed.
+- It applies to **every user of the realm** from the next login or refresh. Tokens issued before keep their expiry.
+- The old value, the new value and the Keycloak user id of the caller are written to the server log.
+- Errors are `{error, errorCode}`: 400 `invalid_request`, 502 `keycloak_error`.
 
 ## Calling the API with curl
 

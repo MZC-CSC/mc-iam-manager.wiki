@@ -1,6 +1,6 @@
 # CSP 임시자격증명 설정·발급 절차
 
-> 기준: mc-iam-manager **develop (0.7.4 예정)**, mc-web-console develop (0.7.5 예정). 0.7.1 이하와 다른 점은 [10. 알려진 제약](#10-알려진-제약)과 [11. 검증 기록](#11-검증-기록)을 참고하세요.
+> 기준: mc-iam-manager **0.7.4**, mc-web-console develop(0.7.5 이후). 0.7.1 이하와 다른 점은 [10. 알려진 제약](#10-알려진-제약)과 [11. 검증 기록](#11-검증-기록)을 참고하세요.
 >
 > 내부 운영자용 실무 절차서입니다. **모든 작업을 브라우저에서** 할 수 있게 썼습니다(Keycloak Admin Console, AWS 콘솔, mc-web-console, 브라우저 개발자 도구). CLI로 하는 방법은 각 단계의 "CLI로 할 때"를 펼쳐 보세요.
 > 개념·엔티티·API 전체 목록은 [CSP Integration](CSP-Integration)을 참고하세요. 이 문서는 **AWS + OIDC**를 기준으로 쓰고, 다른 CSP는 [CSP별 차이](#8-csp별-차이)에 차이점만 정리합니다. AWS SAML은 [AWS SAML 구성 절차](CSP-AWS-SAML-Guide-ko)에 따로 있습니다.
@@ -54,7 +54,7 @@ mc-web-console 화면이 없는 작업은 **❌ 화면 없음**, 화면은 있�
 | 4-2 | IdP Config 연결 테스트·활성화 | ❌ 화면 없음 | ✅ `POST /api/csp-idp-configs/id/{id}/test`, `/activate`, `/deactivate` |
 | 5-1 | 사용자용 CSP Role 등록 (AWS Role 자동 생성) | ✅ Operations > Manage > Workspaces > CSP Roles | `POST /api/roles/csp` |
 | 5-1 | CSP Role 삭제 | ✅ CSP Roles → Delete | `DELETE /api/roles/csp/id/{id}` (5-4) |
-| 5-2 | 권한 정책 정의·연결 (AWS에 반영) | ⚠️ CSP Roles 화면에 정책 추가·해제가 있으나 현재 요청 형식이 서버와 맞지 않아 400으로 실패 | ✅ `POST /api/csp-policies`, `/attach`, `/detach` |
+| 5-2 | 권한 정책 정의·연결 (AWS에 반영) | ⚠️ mc-web-console v0.7.5까지: 정책 추가는 400으로 실패하고, 해제(Unbind)는 성공 알림만 나오고 실제로는 해제되지 않음(5-2) | ✅ `POST /api/csp-policies`, `/attach`, `/detach` |
 | 5-3 | CSP Role에 IdP Config 연결, SAML 클라이언트 ID | ❌ 화면 없음 | ✅ `PUT /api/roles/csp/id/{id}` (`cspIdpConfigId`, `extendedConfig`) |
 | 6-1 | 역할 ↔ CSP Role 매핑 | ✅ Workspaces > Roles → CSP Role Mapping (존재 확인 배지, 없으면 AWS에 생성) | `POST /api/roles/csp-roles`, 또는 `POST/PUT /api/roles`의 `cspRoles` |
 | 6-2 | 사용자 워크스페이스 역할 할당 | ✅ Workspaces → 멤버 추가 | `POST /api/roles/assign/workspace-role` |
@@ -81,7 +81,7 @@ mc-web-console 화면이 없는 작업은 **❌ 화면 없음**, 화면은 있�
 
 ### 개발자 도구에서 API 호출하기
 
-IdP Config 등록 등 일부 작업은 mc-web-console에 화면이 없어 mc-iam-manager API를 직접 불러야 합니다. Swagger UI(`/swagger/index.html`)도 인증 헤더를 요구해 브라우저로 바로 열리지 않으므로, 아래처럼 **브라우저 개발자 도구 콘솔**을 씁니다.
+IdP Config 등록 등 일부 작업은 mc-web-console에 화면이 없어 mc-iam-manager API를 직접 불러야 합니다. 아래처럼 **브라우저 개발자 도구 콘솔**을 쓰거나, Swagger UI(`<IAM_URL>/swagger/index.html`)의 Authorize에 토큰을 넣고 호출합니다.
 
 1. 새 탭에서 `<IAM_URL>/readyz`를 엽니다(mc-iam-manager와 같은 주소여야 CORS 문제가 없습니다).
 2. F12 → **Console** 탭에 아래 도우미를 붙여 넣고 Enter. Chrome이 붙여넣기를 막으면 안내대로 `allow pasting`을 먼저 입력합니다.
@@ -179,9 +179,10 @@ AWS Role의 신뢰 정책은 환경변수가 아니라 **IdP Config 값**(`oidc_
 | `MC_IAM_MANAGER_KEYCLOAK_OIDC_CLIENT_SECRET` | 1-1 클라이언트의 secret | `401 invalid_client` |
 | `MC_IAM_MANAGER_KEYCLOAK_OIDC_CLIENT_ID` | 비어 있지 않은 값 (보통 `<OIDC_CLIENT>`) | 비어 있으면 기동 실패. 신뢰 정책에는 쓰이지 않음 |
 | `MC_IAM_MANAGER_PLATFORMADMIN_ID`, `MC_IAM_MANAGER_PLATFORMADMIN_PASSWORD` | 플랫폼 관리자 계정 | SAML 발급만 실패 |
-| `AWS_REGION` | 선택. 요청·계정에 region이 없을 때 기본값 (없으면 `ap-northeast-2`) | |
 
 `MC_IAM_MANAGER_AWS_ACCOUNT_ID`, `MC_IAM_MANAGER_KEYCLOAK_EXTERNAL_URL`, `MC_IAM_MANAGER_AWS_IDENTITY_ROLE_ARN`은 mc-iam-manager가 실행 중에 읽지 않습니다. mc-admin-cli 부트스트랩이 IdP Config를 만들 때만 씁니다.
+
+`AWS_REGION`도 실행 중에는 읽지 않습니다. 발급 리전은 요청의 `region`, 없으면 CSP Account의 `account_info.region`으로 정합니다([7-1](#7-1-발급)의 리전 규칙). mc-admin-cli `.env`의 `MC_IAM_MANAGER_AWS_DEFAULT_REGION`(기본 `ap-northeast-2`)은 최초 설정 때 `aws-default` 계정의 `account_info.region`으로만 쓰입니다.
 
 **mc-admin-cli로 설치한 서버**에서는:
 
@@ -384,7 +385,7 @@ aws iam simulate-principal-policy \
 
 > **수행 위치: mc-web-console**(4-1), **브라우저 개발자 도구**(4-2, [사용법](#개발자-도구에서-api-호출하기))
 >
-> mc-admin-cli로 설치했다면 부트스트랩이 `aws-default` 계정과 `aws-oidc` IdP Config를 만들어 둡니다. 값이 맞는지만 확인하세요.
+> mc-admin-cli로 설치했다면 부트스트랩이 `aws-default` 계정과 `aws-oidc` IdP Config를 만들어 둡니다. 값이 맞는지만 확인하세요. `aws-default`의 `region`은 mc-admin-cli `.env`의 `MC_IAM_MANAGER_AWS_DEFAULT_REGION`(기본 `ap-northeast-2`) 값입니다.
 
 ### 4-1. CSP Account
 
@@ -396,7 +397,9 @@ mc-web-console → **Settings > Environment > Cloud SPs > CSP Accounts** → Add
 | CSP Provider | AWS |
 | Credential Data (JSON) | `{"account_id": "<ACCOUNT_ID>", "region": "ap-northeast-2"}` |
 
-> **Credential Data 칸에는 액세스 키가 아니라 계정 정보를 넣습니다.** 입력란 예시가 `{"accessKey": ...}`로 되어 있지만 실제로는 계정 정보(`account_info`)로 저장되고, 필수 키가 없으면 등록이 거부됩니다. CSP별 필수 키: AWS·Alibaba `account_id`, GCP `project_id`, Tencent `app_id`, Azure `subscription_id`와 `tenant_id` (`region`은 선택).
+> **Credential Data 칸에는 액세스 키가 아니라 계정 정보를 넣습니다.** 입력란 예시가 `{"accessKey": ...}`로 되어 있지만 실제로는 계정 정보(`account_info`)로 저장되고, 필수 키가 없으면 등록이 거부됩니다. CSP별 필수 키: AWS·Alibaba `account_id`, GCP `project_id`, Tencent `app_id`, Azure `subscription_id`와 `tenant_id`.
+>
+> `region`은 계정의 기본 리전입니다. 발급 요청에 `region`이 없으면 이 값을 씁니다. 모든 CSP에서 선택이며, 비어 있으면 CSP 기본 리전(서울)을 씁니다. 값이 있으면 형식을 검사합니다(`400 invalid_region`). 나중에 바꿀 때 `PUT /api/csp-accounts/id/{id}`의 `account_info`에 `region` 키를 빼면 기존 값이 유지되고, `"region": ""`은 삭제입니다.
 
 등록한 계정의 id를 확인합니다(개발자 도구 콘솔):
 
@@ -462,7 +465,12 @@ mc-web-console → **Operations > Manage > Workspaces > CSP Roles** → Add CSP 
 
 ### 5-2. 권한 정책 부여 (⚠️ 화면 실패 → API로, AWS에 반영)
 
-정책 **연결·해제와 정의 변경은 AWS에 반영됩니다.** mc-web-console CSP Roles 화면의 정책 추가·해제는 현재 요청 필드 이름(`roleId`/`policyId`)이 서버(`csp_role_id`/`csp_policy_id`)와 달라 400 `CSP Role ID is required`로 실패하므로 API를 씁니다.
+정책 **연결·해제와 정의 변경은 AWS에 반영됩니다.** 다만 **mc-web-console v0.7.5까지는** CSP Roles 화면에서 할 수 없으므로 API를 씁니다.
+
+- **추가:** 요청 필드 이름(`roleId`/`policyId`)이 서버(`csp_role_id`/`csp_policy_id`)와 달라 400 `CSP Role ID is required`로 실패합니다.
+- **해제(Unbind):** 요청을 보내지 않고 성공 알림만 띄웁니다. **정책은 AWS에 그대로 연결되어 있습니다.** 화면에서 해제한 적이 있으면 AWS에서 연결을 확인하고 detach API로 해제하세요.
+
+두 문제는 mc-web-console develop에서 고쳐졌지만([#330](https://github.com/MZC-CSC/mc-web-console/pull/330)), 2026-11-30 기준으로 아직 배포된 버전에는 없습니다. 쓰는 버전에 이 수정이 있으면 화면을 쓸 수 있습니다.
 
 정책 정의의 세 가지 타입:
 
@@ -489,7 +497,7 @@ await api('GET', '/api/csp-policies/role/<CSP_ROLE_ID>');
 - `inline` 정책은 Role 하나에만 연결합니다(다른 Role에 이미 연결돼 있으면 400). 공유가 필요하면 `custom`을 씁니다.
 - 정의 수정(`PUT /api/csp-policies/id/{id}`): `custom` 문서 수정은 새 기본 버전을 만들고(버전이 5개면 가장 오래된 것 삭제), `inline` 문서 수정은 연결된 Role에 다시 넣습니다. 연결 중에는 이름·ARN을 바꿀 수 없습니다(409). `custom` 생성·수정·삭제는 이름이 `mciam-*`인 정책만 됩니다.
 - 정의 삭제: 연결이 남아 있으면 409. `mciam-*` custom 정책은 AWS에서도 지우는데, IAM 밖에서 붙인 연결이 있으면 409.
-- 동기화(`POST /api/csp-policies/sync`, `{csp_account_id, policy_scope}`): `Local`(기본)은 `mciam-*` 고객 관리형만, `AWS`는 AWS 관리형을 가져옵니다. 이 기능은 **계정의 첫 활성 IdP Config**의 `role_arn`을 쓰므로, 같은 계정에 SAML IdP Config가 먼저 있으면 실패할 수 있습니다.
+- 동기화(`POST /api/csp-policies/sync`, `{csp_account_id, policy_scope}`): `Local`(기본)은 `mciam-*` 고객 관리형만, `AWS`는 AWS 관리형을 가져옵니다. 이 기능은 계정에서 **`role_arn`이 있는 활성 OIDC IdP Config 1개**의 관리용 Role을 씁니다. 이런 Config가 없거나 2개 이상이면 `400 invalid_request`이고, 메시지에 고칠 내용이 나옵니다. SAML·SECRET_KEY Config는 쓰지 않습니다.
 
 **Trust relationships**: 신뢰 정책은 AWS 콘솔에서 고치지 말고 7-5의 점검·재동기화를 쓰세요.
 
@@ -531,7 +539,7 @@ mc-web-console → **Operations > Manage > Workspaces > Roles** → 역할 생�
 - 저장하면 항목별 결과(`mapped`, `registered_and_mapped`, `created_and_mapped`, `unchanged`, `unmapped`, `failed`)와 경고가 알림으로 나옵니다. 한 항목이 실패해도 역할은 저장됩니다.
 - API로 `cspRoles`를 보낼 때는 역할 타입(`roleTypes`)에 `csp`가 있어야 합니다(없으면 400). 매핑 API(`/api/roles/csp-roles`)는 `csp`를 자동으로 추가합니다.
 - 편집 저장 시 목록에서 뺀 매핑은 해제됩니다. 역할 타입에서 `csp`를 빼면 CSP 매핑이 모두 해제됩니다.
-- 이름 입력란의 기본값이 `MCIAM_<역할명>`이라 그대로 두면 `mciam-MCIAM_<역할명>`이 됩니다. 원하는 Role 이름으로 바꿔 넣으세요.
+- 이름 입력란에는 기본값이 없습니다. 목록에서 고르거나 원하는 Role 이름을 직접 입력합니다.
 - 새로 만들어진 Role에는 권한 정책이 없으니 5-2에서 붙입니다.
 
 **API로 할 때**: 매핑만 만드는 API(AWS에 Role을 만들지 않음, 없는 CSP Role이면 400)
@@ -580,6 +588,12 @@ var cred = await api('POST', '/api/workspaces/temporary-credentials',
 - 워크스페이스 목록 조회는 관리자 권한이 필요하므로 사용자로 전환하기 **전에** 확인합니다. `workspaceId`는 문자열로 넣습니다.
 - `cspType`은 소문자(`aws`, `gcp`, `alibaba`, `tencent`, `azure`)입니다.
 - `authMethod`는 생략할 수 있지만, 한 역할에 OIDC·SAML 매핑이 둘 다 있으면 지정하세요.
+- `region`은 생략할 수 있습니다. 리전은 다음 순서로 정합니다.
+  1. 요청의 `region` (`regionSource: "request"`)
+  2. CSP Account의 `account_info.region` (`regionSource: "account"`)
+  3. 둘 다 없으면 CSP 기본 리전(서울)을 쓰고(`regionSource: "default"`) `warnings`에 계정 리전 미설정을 알립니다. AWS `ap-northeast-2`, Tencent `ap-seoul`, Alibaba `ap-northeast-2`. GCP는 리전 없이 진행합니다(`regionSource: "none"`).
+  - AWS는 정한 리전의 STS 엔드포인트(`https://sts.{region}.amazonaws.com`)를 호출합니다. `.env`·IdP Config의 STS 엔드포인트 설정은 호출 주소를 바꾸지 않습니다.
+  - 형식이 잘못된 `region`(예: `Seoul`)은 `400 invalid_region`입니다.
 
 정상 응답(AWS):
 
@@ -590,7 +604,8 @@ var cred = await api('POST', '/api/workspaces/temporary-credentials',
   "secretAccessKey": "...",
   "sessionToken": "...",
   "expiration": "2026-01-01T01:00:00Z",
-  "region": "ap-northeast-2"
+  "region": "ap-northeast-2",
+  "regionSource": "request"
 }
 ```
 
@@ -651,7 +666,7 @@ AWS OIDC 6단계: ① DB 매핑 조회 ② CspRole 설정 확인 ③ Keycloak OI
 | AWS `InvalidIdentityToken` / `Not authorized to perform sts:AssumeRoleWithWebIdentity` (발급 시) | 사용자용 Role 신뢰 정책의 Provider·`aud`가 틀림, 또는 Provider Audience에 `<OIDC_CLIENT>` 없음 | 7-5 점검 후 재동기화, 2단계 Audiences 확인 |
 | `/api/csp/iam/roles` POST·PUT·DELETE 400 | 신뢰 정책을 통째로 덮어쓰던 API라 쓰기를 막음 | Role 생성은 5-1, 신뢰 정책은 7-5 재동기화 |
 | `unsupported auth method` | CSP Role에 IdP Config가 연결되지 않음 (AWS·GCP·Alibaba 외 CSP는 기본 인증방식이 없음) | 5-3 |
-| `[설정 누락: DB] ... saml_client_id 미등록` | AWS·Alibaba SAML인데 `extendedConfig.saml_client_id` 없음 | 5-3 |
+| 400 `invalid_request`, `[설정 누락: DB] ... saml_client_id 미등록` | AWS·Alibaba SAML인데 `extendedConfig.saml_client_id` 없음 | 5-3 |
 
 ### 7-5. 준비 상태와 신뢰 정책 점검·재동기화 (❌ 화면 없음 → API로)
 
@@ -802,18 +817,18 @@ GCP SAML은 Keycloak SAML 클라이언트 ID가 **WIF Provider 리소스 경로�
 
 ## 10. 알려진 제약
 
-### 10-1. 현재 (mc-iam-manager develop 0.7.4 예정, mc-web-console develop 0.7.5 예정)
+### 10-1. 현재 (mc-iam-manager 0.7.4, mc-web-console develop(0.7.5 이후))
 
 | # | 제약 | 영향 | 우회 |
 |---|---|---|---|
-| 1 | mc-web-console CSP Roles 화면의 정책 추가·해제 요청 필드가 서버와 다름 | 화면에서 정책 연결 400 | 5-2 API |
+| 1 | mc-web-console **v0.7.5까지** CSP Roles 화면의 정책 추가는 요청 필드가 서버와 다르고, 해제(Unbind)는 요청을 보내지 않음. develop에서 고쳐졌지만([#330](https://github.com/MZC-CSC/mc-web-console/pull/330)) 2026-11-30 기준으로 배포된 버전에는 없음 | 추가는 400. 해제는 성공 알림이 나와도 **정책이 AWS에 그대로 남음** | 5-2 API |
 | 2 | mc-web-console에 IdP Config 등록, `cspIdpConfigId`·SAML 클라이언트 ID 입력, 진단·readiness·신뢰 정책 점검 화면 없음. CSP Accounts의 Credential Data 예시가 실제 입력값과 다름 | 화면만으로는 일부 작업 불가 | 개발자 도구에서 API |
 | 3 | mc-web-console CSP Accounts의 계정 Validate가 결과에 문제가 있어도 성공처럼 보일 수 있음 | 실패를 놓침 | 응답의 `valid`·`results[].trustPolicy`를 직접 확인(7-3) |
-| 4 | Roles 화면 CSP Role 이름 기본값이 `MCIAM_<역할명>` | `mciam-MCIAM_<역할명>` Role이 생김 | 6-1, 이름을 직접 입력 |
-| 5 | 정책 동기화(`/api/csp-policies/sync`)가 계정의 첫 활성 IdP Config를 씀 | 같은 계정에 SAML IdP Config가 먼저 있으면 실패할 수 있음 | 동기화 동안 SAML IdP Config 비활성화, 또는 정책을 `policy_arn`으로 직접 등록 |
+| 5 | 정책 동기화(`POST /api/csp-policies/sync`)와 DB에 문서가 없는 정책의 문서 조회(`GET /api/csp-policies/id/{id}/document`)는 쓸 관리용 IdP Config를 정할 수 있어야 함. 계정 규칙: `role_arn`이 있는 활성 OIDC 1개, 없으면 관리용 값이 모두 있는 활성 SAML 1개(SECRET_KEY는 쓰지 않음). 문서 조회는 정책이 연결된 Role의 Config를 먼저 봄 | 정할 수 없으면 `400 invalid_request` | 오류 메시지의 안내대로 IdP Config를 정리(비활성화하기 전에 소속 CSP Role 확인) |
 | 6 | IdP Config 연결 테스트(`/test`)는 AWS OIDC·SECRET_KEY만 지원 | SAML·GCP·Azure는 "not implemented" | 7-3 진단 |
 | 7 | SAML 발급의 STS 세션 이름이 플랫폼 관리자 계정 이름 | CloudTrail만으로 사용자 구분 불가 | mc-iam-manager 로그와 대조 |
-| 8 | Swagger UI(`/swagger/index.html`)가 인증 헤더 없이는 401 | 브라우저에서 바로 열리지 않음 | 개발자 도구에서 API |
+
+4번은 현재 화면에서 재현되지 않아, 8번(Swagger UI 401)은 로그인 없이 열리게 바뀌어 뺐습니다. 나머지 번호는 바꾸지 않았습니다.
 
 ### 10-2. 해결된 제약 (0.7.1 기준이던 것)
 
